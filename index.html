@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zufalls-Gruppenauslosung – Live im Unterricht</title>
+  <style>
+    /* =====================================================================
+       DESIGN-TOKENS & FARBPALETTE (Freundlich, klar, beamer-tauglich)
+       ===================================================================== */
+    :root {
+      --bg-page: #f4f7fb;
+      --bg-card: #ffffff;
+      --bg-subtle: #eef3f9;
+      --bg-slot-rolling: #fff9eb;
+      --bg-slot-locked: #f2fbf6;
+      --text-main: #182230;
+      --text-muted: #526074;
+      --border-soft: #dce4ef;
+      --border-strong: #c2d0e2;
+
+      --accent-primary: #2563eb;
+      --accent-primary-hover: #1d4ed8;
+      --accent-primary-soft: rgba(37, 99, 235, 0.14);
+
+      --accent-success: #0d9488;
+      --accent-success-soft: rgba(13, 148, 136, 0.14);
+
+      --shadow-sm: 0 2px 8px rgba(24, 34, 48, 0.05);
+      --shadow-md: 0 8px 24px rgba(24, 34, 48, 0.08);
+      --shadow-lg: 0 14px 34px rgba(37, 99, 235, 0.22);
+
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-pill: 999px;
+
+      --font-scale: 1;
+      --transition-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      --transition-med: 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* Großer Präsentations-/Beamer-Modus */
+    body.large-text {
+      --font-scale: 1.18;
+    }
+
+    /* Präsentationsmodus: blendet nicht zwingend benötigte Randelemente aus */
+    body.presentation-mode .secondary-controls,
+    body.presentation-mode .hero-subtitle,
+    body.presentation-mode .footer-note {
+      display: none;
+    }
+
+    body.presentation-mode .app-shell {
+      padding-top: 1.2rem;
+      padding-bottom: 1.5rem;
+    }
+
+    /* =====================================================================
+       GRUNDLAYOUT & TYPOGRAFIE
+       ===================================================================== */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: calc(16px * var(--font-scale));
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        Helvetica, Arial, sans-serif;
+      color: var(--text-main);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(13, 148, 136, 0.08), transparent 40%),
+        var(--bg-page);
+      line-height: 1.45;
+      transition: background-color var(--transition-med);
+    }
+
+    .app-shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* =====================================================================
+       KOPFZEILE & WERKZEUGLEISTE
+       ===================================================================== */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: var(--radius-pill);
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      box-shadow: var(--shadow-sm);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 0.6rem;
+      height: 0.6rem;
+      border-radius: 50%;
+      background: var(--accent-success);
+      box-shadow: 0 0 0 4px var(--accent-success-soft);
+      transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .status-dot.is-rolling {
+      background: #d97706;
+      box-shadow: 0 0 0 5px rgba(217, 119, 6, 0.22);
+      animation: pulseDot 0.7s infinite alternate ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      from { transform: scale(0.92); }
+      to { transform: scale(1.18); }
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.6rem 1rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      box-shadow: var(--shadow-sm);
+      transition:
+        transform var(--transition-fast),
+        background-color var(--transition-fast),
+        border-color var(--transition-fast),
+        box-shadow var(--transition-fast);
+      user-select: none;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn[aria-pressed="true"] {
+      background: var(--accent-primary-soft);
+      border-color: rgba(37, 99, 235, 0.45);
+      color: var(--accent-primary);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border: none;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      padding: 0.95rem 2.1rem;
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+      transform: translateY(-2px) scale(1.015);
+      box-shadow: 0 18px 38px rgba(37, 99, 235, 0.28);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(0) scale(0.99);
+    }
+
+    /* =====================================================================
+       HERO-BEREICH & STEUERUNG
+       ===================================================================== */
+    .hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: clamp(1.3rem, 3vw, 2.2rem);
+      box-shadow: var(--shadow-md);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: clamp(1.7rem, 3.6vw, 2.65rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .hero-subtitle {
+      margin: 0;
+      max-width: 62ch;
+      font-size: 1.05rem;
+      color: var(--text-muted);
+    }
+
+    .draw-controls {
+      margin-top: 0.4rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.85rem;
+    }
+
+    .live-ticker {
+      min-height: 1.8rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.35rem 1rem;
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      font-weight: 600;
+      transition: all var(--transition-fast);
+    }
+
+    .live-ticker.active {
+      background: var(--bg-slot-rolling);
+      color: #92400e;
+    }
+
+    .live-ticker.done {
+      background: var(--bg-slot-locked);
+      color: #0f766e;
+    }
+
+    /* =====================================================================
+       GRUPPENRASTER (6 KARTEN)
+       ===================================================================== */
+    .groups-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 1020px) {
+      .groups-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .groups-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .group-card {
+      --group-color: #2563eb;
+      --group-tint: rgba(37, 99, 235, 0.09);
+
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-top: 5px solid var(--group-color);
+      border-radius: var(--radius-md);
+      padding: 1.2rem 1.25rem 1.3rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      transition:
+        transform var(--transition-med),
+        box-shadow var(--transition-med),
+        border-color var(--transition-med);
+    }
+
+    .group-card[data-group="1"] { --group-color: #2563eb; --group-tint: rgba(37, 99, 235, 0.10); }
+    .group-card[data-group="2"] { --group-color: #0d9488; --group-tint: rgba(13, 148, 136, 0.10); }
+    .group-card[data-group="3"] { --group-color: #7c3aed; --group-tint: rgba(124, 58, 237, 0.10); }
+    .group-card[data-group="4"] { --group-color: #db2777; --group-tint: rgba(219, 39, 119, 0.10); }
+    .group-card[data-group="5"] { --group-color: #d97706; --group-tint: rgba(217, 119, 6, 0.11); }
+    .group-card[data-group="6"] { --group-color: #0284c7; --group-tint: rgba(2, 132, 199, 0.10); }
+
+    .group-card.is-drawing {
+      box-shadow: 0 10px 26px var(--group-tint);
+      transform: translateY(-2px);
+    }
+
+    .group-card.is-complete {
+      border-color: rgba(13, 148, 136, 0.35);
+      box-shadow: 0 10px 24px rgba(13, 148, 136, 0.1);
+    }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .group-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .group-number {
+      width: 2.15rem;
+      height: 2.15rem;
+      border-radius: 50%;
+      background: var(--group-tint);
+      color: var(--group-color);
+      font-weight: 800;
+      font-size: 1.05rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .group-name {
+      margin: 0;
+      font-size: 1.22rem;
+      font-weight: 750;
+      color: var(--text-main);
+    }
+
+    .group-count {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      padding: 0.25rem 0.65rem;
+      border-radius: var(--radius-pill);
+    }
+
+    .member-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .member-slot {
+      min-height: 2.85rem;
+      padding: 0.55rem 0.85rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      font-size: 1.12rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition:
+        background-color var(--transition-fast),
+        color var(--transition-fast),
+        border-color var(--transition-fast),
+        transform var(--transition-fast);
+    }
+
+    .member-slot.rolling {
+      background: var(--bg-slot-rolling);
+      border-color: rgba(217, 119, 6, 0.28);
+      color: #78350f;
+    }
+
+    .member-slot.revealed {
+      background: var(--bg-slot-locked);
+      border-color: rgba(13, 148, 136, 0.24);
+      color: var(--text-main);
+      animation: popIn 260ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    }
+
+    .member-name-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .slot-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.15rem 0.45rem;
+      border-radius: 6px;
+      opacity: 0;
+      transition: opacity var(--transition-fast);
+    }
+
+    .member-slot.revealed .slot-badge {
+      opacity: 1;
+      background: rgba(13, 148, 136, 0.14);
+      color: #0f766e;
+    }
+
+    @keyframes popIn {
+      0% {
+        transform: scale(0.96) translateY(3px);
+      }
+      100% {
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    /* =====================================================================
+       TOAST-BENACHRICHTIGUNG & FUSSZEILE
+       ===================================================================== */
+    .toast {
+      position: fixed;
+      bottom: 1.4rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #182230;
+      color: #ffffff;
+      padding: 0.7rem 1.25rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.95rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 220ms ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .footer-note {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      padding: 0.4rem 1rem 0;
+    }
+
+    /* Respektiert Systemeinstellung für reduzierte Bewegung */
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Obere Leiste mit Status und Präsentationswerkzeugen -->
+    <header class="topbar">
+      <div class="brand-badge" aria-live="polite">
+        <span id="statusDot" class="status-dot" aria-hidden="true"></span>
+        <span id="statusText">Bereit für die Auslosung (30 Kinder · 6 Gruppen)</span>
+      </div>
+
+      <nav class="toolbar" aria-label="Präsentationswerkzeuge">
+        <button
+          id="copyBtn"
+          type="button"
+          class="btn"
+          title="Alle Gruppen in die Zwischenablage kopieren"
+        >
+          <span aria-hidden="true">📋</span>
+          <span>Kopieren</span>
+        </button>
+
+        <button
+          id="fontSizeBtn"
+          type="button"
+          class="btn secondary-controls"
+          aria-pressed="false"
+          title="Schriftgröße für Beamer oder Smartboard vergrößern"
+        >
+          <span aria-hidden="true">🔎</span>
+          <span>Große Schrift</span>
+        </button>
+
+        <button
+          id="presentationBtn"
+          type="button"
+          class="btn secondary-controls"
+          aria-pressed="false"
+          title="Kompakten Präsentationsmodus umschalten"
+        >
+          <span aria-hidden="true">🖥️</span>
+          <span>Präsentation</span>
+        </button>
+
+        <button
+          id="fullscreenBtn"
+          type="button"
+          class="btn secondary-controls"
+          aria-pressed="false"
+          title="Browser-Vollbild ein- oder ausschalten"
+        >
+          <span aria-hidden="true">⛶</span>
+          <span>Vollbild</span>
+        </button>
+
+        <button
+          id="soundBtn"
+          type="button"
+          class="btn"
+          aria-pressed="true"
+          title="Sanften Klick-/Plopp-Sound ein- oder ausschalten"
+        >
+          <span id="soundIcon" aria-hidden="true">🔊</span>
+          <span id="soundLabel">Ton an</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Hauptbereich mit Auslosungs-Button und Live-Rückmeldung -->
+    <section class="hero" aria-labelledby="mainHeading">
+      <h1 id="mainHeading" class="hero-title">Zufalls-Gruppenauslosung</h1>
+      <p class="hero-subtitle">
+        Live vor der Klasse ausgelost: Sechs Gruppen mit jeweils fünf Kindern für die gemeinsame Arbeit.
+      </p>
+
+      <div class="draw-controls">
+        <button id="drawBtn" type="button" class="btn-primary">
+          <span aria-hidden="true">🎲</span>
+          <span id="drawBtnLabel">Gruppen auslosen</span>
+        </button>
+      </div>
+
+      <div id="liveTicker" class="live-ticker" role="status" aria-live="polite">
+        Klicke auf „Gruppen auslosen“, um die Ziehung zu starten.
+      </div>
+    </section>
+
+    <!-- Raster mit den 6 Gruppenkarten -->
+    <main>
+      <section id="groupsGrid" class="groups-grid" aria-label="Ausgeloste Gruppen"></section>
+    </main>
+
+    <!-- Dezenter Hinweis für den Unterricht -->
+    <footer class="footer-note">
+      Hinweis: Die Gruppenzuteilung ist für den heutigen Unterricht festgelegt.
+    </footer>
+  </div>
+
+  <!-- Kurze Rückmeldung z. B. nach dem Kopieren -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /**
+     * =====================================================================
+     * KONFIGURATION & ZIELGRUPPEN
+     * =====================================================================
+     * Jede der 6 Gruppen enthält exakt 5 Namen.
+     */
+    const TARGET_GROUPS = [
+      { number: 1, name: "Gruppe 1", members: ["Maja", "Mira", "Yue", "Alex", "Franziska"] },
+      { number: 2, name: "Gruppe 2", members: ["Layan", "Louisa", "Pauline", "Sophie", "Dominyka"] },
+      { number: 3, name: "Gruppe 3", members: ["Ben", "Jonas", "Jana", "Lielle", "Mia"] },
+      { number: 4, name: "Gruppe 4", members: ["Mattis", "Vihaan", "Lara", "Finja", "Greta"] },
+      { number: 5, name: "Gruppe 5", members: ["Jarmo", "Johann", "Hanna", "Carla", "Mila"] },
+      { number: 6, name: "Gruppe 6", members: ["Clemens", "Felix", "Marlene", "Juni", "Jonna"] }
+    ];
+
+    // Alle 30 Namen für das visuelle Durchrollen während der Auslosung
+    const ALL_NAMES = TARGET_GROUPS.flatMap((group) => group.members);
+
+    // =====================================================================
+    // ZUSTANDSVERWALTUNG (STATE)
+    // =====================================================================
+    const state = {
+      isDrawing: false,
+      hasDrawnOnce: false,
+      soundEnabled: true,
+      largeText: false,
+      presentationMode: false,
+      currentDisplay: TARGET_GROUPS.map((g) => g.members.map(() => "—")),
+      revealedMatrix: TARGET_GROUPS.map((g) => g.members.map(() => false))
+    };
+
+    // Zeitgeber-Referenzen, um bei erneutem Start sauber abzubrechen
+    let rollIntervalId = null;
+    const lockTimers = [];
+
+    // DOM-Elemente sammeln
+    const dom = {
+      groupsGrid: document.getElementById("groupsGrid"),
+      drawBtn: document.getElementById("drawBtn"),
+      drawBtnLabel: document.getElementById("drawBtnLabel"),
+      liveTicker: document.getElementById("liveTicker"),
+      statusDot: document.getElementById("statusDot"),
+      statusText: document.getElementById("statusText"),
+      copyBtn: document.getElementById("copyBtn"),
+      fontSizeBtn: document.getElementById("fontSizeBtn"),
+      presentationBtn: document.getElementById("presentationBtn"),
+      fullscreenBtn: document.getElementById("fullscreenBtn"),
+      soundBtn: document.getElementById("soundBtn"),
+      soundIcon: document.getElementById("soundIcon"),
+      soundLabel: document.getElementById("soundLabel"),
+      toast: document.getElementById("toast")
+    };
+
+    // =====================================================================
+    // SANFTER WEB-AUDIO-SOUND (OHNE EXTERNE AUDIO-DATEIEN)
+    // =====================================================================
+    let audioCtx = null;
+
+    /**
+     * Initialisiert oder reaktiviert den Web AudioContext bei Nutzerinteraktion.
+     */
+    function ensureAudioContext() {
+      if (!state.soundEnabled) return null;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    /**
+     * Spielt einen kurzen, freundlichen Klick-Ton beim Durchrollen der Namen.
+     */
+    function playTickSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520 + Math.random() * 140, now);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      } catch (err) {
+        // Audiofehler im Browser ignorieren, damit die Auslosung nie blockiert
+      }
+    }
+
+    /**
+     * Spielt einen weichen „Plopp“-Ton, wenn ein Platz feststeht.
+     */
+    function playPopSound(stepIndex = 0) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const baseFreq = 390 + (stepIndex % 10) * 28;
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.09);
+
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } catch (err) {
+        // Ignorieren
+      }
+    }
+
+    // =====================================================================
+    // UI-AUFBAU & RENDERING
+    // =====================================================================
+    /**
+     * Erzeugt die 6 Gruppenkarten mit jeweils 5 Namensplätzen im DOM.
+     */
+    function buildGroupCards() {
+      const fragment = document.createDocumentFragment();
+
+      TARGET_GROUPS.forEach((group, gIdx) => {
+        const card = document.createElement("article");
+        card.className = "group-card";
+        card.dataset.group = String(group.number);
+        card.setAttribute("aria-label", group.name);
+
+        const header = document.createElement("div");
+        header.className = "group-header";
+
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "group-title-wrap";
+
+        const badge = document.createElement("span");
+        badge.className = "group-number";
+        badge.textContent = String(group.number);
+
+        const title = document.createElement("h2");
+        title.className = "group-name";
+        title.textContent = group.name;
+
+        titleWrap.append(badge, title);
+
+        const count = document.createElement("span");
+        count.className = "group-count";
+        count.id = `count-${gIdx}`;
+        count.textContent = `0 / ${group.members.length}`;
+
+        header.append(titleWrap, count);
+
+        const list = document.createElement("ul");
+        list.className = "member-list";
+
+        group.members.forEach((_, mIdx) => {
+          const item = document.createElement("li");
+          item.className = "member-slot";
+          item.id = `slot-${gIdx}-${mIdx}`;
+
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "member-name-text";
+          nameSpan.textContent = "—";
+
+          const statusTag = document.createElement("span");
+          statusTag.className = "slot-badge";
+          statusTag.textContent = "OK";
+
+          item.append(nameSpan, statusTag);
+          list.appendChild(item);
+        });
+
+        card.append(header, list);
+        fragment.appendChild(card);
+      });
+
+      dom.groupsGrid.innerHTML = "";
+      dom.groupsGrid.appendChild(fragment);
+    }
+
+    /**
+     * Aktualisiert die Anzeige aller Slots, Zähler und Karten-Zustände.
+     */
+    function renderBoard() {
+      TARGET_GROUPS.forEach((group, gIdx) => {
+        const card = dom.groupsGrid.querySelector(`.group-card[data-group="${group.number}"]`);
+        const countEl = document.getElementById(`count-${gIdx}`);
+        let revealedCount = 0;
+
+        group.members.forEach((_, mIdx) => {
+          const slotEl = document.getElementById(`slot-${gIdx}-${mIdx}`);
+          const nameEl = slotEl.querySelector(".member-name-text");
+          const isRevealed = state.revealedMatrix[gIdx][mIdx];
+          const isRolling = state.isDrawing && !isRevealed;
+
+          if (isRevealed) {
+            revealedCount += 1;
+          }
+
+          nameEl.textContent = state.currentDisplay[gIdx][mIdx];
+
+          slotEl.classList.toggle("revealed", isRevealed);
+          slotEl.classList.toggle("rolling", isRolling);
+        });
+
+        if (countEl) {
+          countEl.textContent = `${revealedCount} / ${group.members.length}`;
+        }
+
+        if (card) {
+          card.classList.toggle("is-drawing", state.isDrawing);
+          card.classList.toggle(
+            "is-complete",
+            !state.isDrawing && revealedCount === group.members.length
+          );
+        }
+      });
+    }
+
+    /**
+     * Zeigt eine kurze Toast-Meldung am unteren Bildschirmrand an.
+     */
+    let toastTimeout = null;
+    function showToast(message) {
+      dom.toast.textContent = message;
+      dom.toast.classList.add("show");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        dom.toast.classList.remove("show");
+      }, 2400);
+    }
+
+    // =====================================================================
+    // LIVE-AUSLOSUNGS-ANIMATION
+    // =====================================================================
+    /**
+     * Löscht alle laufenden Intervalle und Timer vor einem neuen Durchlauf.
+     */
+    function clearAllTimers() {
+      if (rollIntervalId !== null) {
+        clearInterval(rollIntervalId);
+        rollIntervalId = null;
+      }
+      while (lockTimers.length > 0) {
+        clearTimeout(lockTimers.shift());
+      }
+    }
+
+    /**
+     * Wählt einen zufälligen Namen aus der Namensliste für das optische Durchrollen.
+     */
+    function pickRandomPreviewName(fallbackIndex) {
+      const idx = Math.floor(Math.random() * ALL_NAMES.length);
+      return ALL_NAMES[idx] || ALL_NAMES[fallbackIndex % ALL_NAMES.length];
+    }
+
+    /**
+     * Startet oder startet erneut die animierte Live-Auslosung.
+     * Am Ende steht exakt die definierte Zusammensetzung aller 6 Gruppen fest.
+     */
+    function startLiveDraw() {
+      clearAllTimers();
+      ensureAudioContext();
+
+      state.isDrawing = true;
+      state.hasDrawnOnce = true;
+
+      // Alle Plätze zunächst als unaufgedeckt markieren
+      for (let g = 0; g < TARGET_GROUPS.length; g += 1) {
+        for (let m = 0; m < TARGET_GROUPS[g].members.length; m += 1) {
+          state.revealedMatrix[g][m] = false;
+          state.currentDisplay[g][m] = pickRandomPreviewName(g * 5 + m);
+        }
+      }
+
+      dom.drawBtn.disabled = true;
+      dom.drawBtnLabel.textContent = "Wird ausgelost…";
+      dom.statusDot.classList.add("is-rolling");
+      dom.statusText.textContent = "Live-Auslosung läuft…";
+      dom.liveTicker.className = "live-ticker active";
+      dom.liveTicker.textContent = "🎲 Namen werden gemischt und den Gruppen zugeteilt…";
+
+      renderBoard();
+
+      // Schnelles Durchrollen aller noch offenen Plätze
+      let tickCounter = 0;
+      rollIntervalId = setInterval(() => {
+        tickCounter += 1;
+        for (let g = 0; g < TARGET_GROUPS.length; g += 1) {
+          for (let m = 0; m < TARGET_GROUPS[g].members.length; m += 1) {
+            if (!state.revealedMatrix[g][m]) {
+              state.currentDisplay[g][m] = pickRandomPreviewName(g * 5 + m + tickCounter);
+            }
+          }
+        }
+        if (tickCounter % 2 === 0) {
+          playTickSound();
+        }
+        renderBoard();
+      }, 65);
+
+      // Plätze nacheinander (Gruppe für Gruppe, Platz für Platz) einrasten lassen
+      const stepDelayMs = 85;
+      const startOffsetMs = 420;
+      let stepIndex = 0;
+      let totalSteps = 0;
+
+      for (let g = 0; g < TARGET_GROUPS.length; g += 1) {
+        for (let m = 0; m < TARGET_GROUPS[g].members.length; m += 1) {
+          totalSteps += 1;
+          const currentStep = stepIndex;
+          stepIndex += 1;
+
+          const delay = startOffsetMs + currentStep * stepDelayMs;
+          const timerId = setTimeout(() => {
+            state.currentDisplay[g][m] = TARGET_GROUPS[g].members[m];
+            state.revealedMatrix[g][m] = true;
+
+            dom.liveTicker.textContent =
+              `✨ ${TARGET_GROUPS[g].name}: ${TARGET_GROUPS[g].members[m]} steht fest!`;
+            playPopSound(currentStep);
+            renderBoard();
+
+            // Nach dem allerletzten Platz den Abschlusszustand herstellen
+            if (currentStep === totalSteps - 1) {
+              finalizeDraw();
+            }
+          }, delay);
+
+          lockTimers.push(timerId);
+        }
+      }
+    }
+
+    /**
+     * Schließt die Auslosung ab und stellt sicher, dass alle 6 Gruppen exakt stimmen.
+     */
+    function finalizeDraw() {
+      clearAllTimers();
+      state.isDrawing = false;
+
+      // Exakte Zielwerte sicherstellen
+      for (let g = 0; g < TARGET_GROUPS.length; g += 1) {
+        for (let m = 0; m < TARGET_GROUPS[g].members.length; m += 1) {
+          state.currentDisplay[g][m] = TARGET_GROUPS[g].members[m];
+          state.revealedMatrix[g][m] = true;
+        }
+      }
+
+      renderBoard();
+
+      dom.drawBtn.disabled = false;
+      dom.drawBtnLabel.textContent = "Neu auslosen";
+      dom.statusDot.classList.remove("is-rolling");
+      dom.statusText.textContent = "Auslosung abgeschlossen · 6 Gruppen bereit";
+      dom.liveTicker.className = "live-ticker done";
+      dom.liveTicker.textContent = "✅ Alle 6 Gruppen wurden vollständig ausgelost!";
+    }
+
+    // =====================================================================
+    // KOPIER- & ANSICHTSFUNKTIONEN
+    // =====================================================================
+    /**
+     * Formatiert die 6 Gruppen als lesbaren Text und kopiert sie in die Zwischenablage.
+     */
+    async function copyGroupsToClipboard() {
+      const formattedText = TARGET_GROUPS
+        .map((g) => `${g.name}: ${g.members.join(", ")}`)
+        .join("\n");
+
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(formattedText);
+        } else {
+          const helper = document.createElement("textarea");
+          helper.value = formattedText;
+          helper.style.position = "fixed";
+          helper.style.opacity = "0";
+          document.body.appendChild(helper);
+          helper.select();
+          document.execCommand("copy");
+          document.body.removeChild(helper);
+        }
+        showToast("Alle 6 Gruppen wurden kopiert!");
+      } catch (err) {
+        showToast("Kopieren war in diesem Browser nicht möglich.");
+      }
+    }
+
+    /**
+     * Schaltet die größere Schrift für Beamer/Smartboard um.
+     */
+    function toggleLargeText() {
+      state.largeText = !state.largeText;
+      document.body.classList.toggle("large-text", state.largeText);
+      dom.fontSizeBtn.setAttribute("aria-pressed", String(state.largeText));
+      showToast(state.largeText ? "Große Schrift aktiviert" : "Normale Schrift aktiviert");
+    }
+
+    /**
+     * Schaltet den kompakten Präsentationsmodus um.
+     */
+    function togglePresentationMode() {
+      state.presentationMode = !state.presentationMode;
+      document.body.classList.toggle("presentation-mode", state.presentationMode);
+      dom.presentationBtn.setAttribute("aria-pressed", String(state.presentationMode));
+      showToast(
+        state.presentationMode
+          ? "Präsentationsmodus aktiviert"
+          : "Präsentationsmodus beendet"
+      );
+    }
+
+    /**
+     * Schaltet den Browser-Vollbildmodus um.
+     */
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (err) {
+        showToast("Vollbild wird von diesem Browser/Frame nicht unterstützt.");
+      }
+    }
+
+    function syncFullscreenButton() {
+      const isFs = Boolean(document.fullscreenElement);
+      dom.fullscreenBtn.setAttribute("aria-pressed", String(isFs));
+    }
+
+    /**
+     * Schaltet den Klick-/Plopp-Sound ein oder aus.
+     */
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      dom.soundBtn.setAttribute("aria-pressed", String(state.soundEnabled));
+      dom.soundIcon.textContent = state.soundEnabled ? "🔊" : "🔇";
+      dom.soundLabel.textContent = state.soundEnabled ? "Ton an" : "Ton aus";
+      if (state.soundEnabled) {
+        ensureAudioContext();
+        playPopSound(2);
+      }
+      showToast(state.soundEnabled ? "Ton eingeschaltet" : "Ton stummgeschaltet");
+    }
+
+    // =====================================================================
+    // INITIALISIERUNG & EVENT-LISTENER
+    // =====================================================================
+    function init() {
+      buildGroupCards();
+      renderBoard();
+
+      dom.drawBtn.addEventListener("click", startLiveDraw);
+      dom.copyBtn.addEventListener("click", copyGroupsToClipboard);
+      dom.fontSizeBtn.addEventListener("click", toggleLargeText);
+      dom.presentationBtn.addEventListener("click", togglePresentationMode);
+      dom.fullscreenBtn.addEventListener("click", toggleFullscreen);
+      dom.soundBtn.addEventListener("click", toggleSound);
+      document.addEventListener("fullscreenchange", syncFullscreenButton);
+    }
+
+    window.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
